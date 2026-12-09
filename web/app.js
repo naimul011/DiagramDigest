@@ -16,6 +16,36 @@ const AGENTS = [
 let chosen = { file: null, sample: null };
 let cfg = null;
 
+function setKeyPill() {
+  const p = $("#key-pill");
+  p.className = "key-pill " + (cfg.llm_key_set ? "on" : "off");
+  p.textContent = "LLM key: " + (cfg.llm_key_set ? "set" : "missing — click to add");
+}
+
+function openKeyModal() {
+  $("#key-error").textContent = "";
+  $("#key-input").value = "";
+  $("#key-modal").hidden = false;
+  $("#key-input").focus();
+}
+
+async function saveKey(e) {
+  e.preventDefault();
+  const btn = $("#key-save");
+  btn.disabled = true; btn.textContent = "Checking…"; $("#key-error").textContent = "";
+  try {
+    const r = await fetch("/api/key", { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify({ key: $("#key-input").value }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Could not save the key.");
+    cfg.llm_key_set = true; setKeyPill();
+    $("#key-input").value = ""; $("#key-modal").hidden = true;
+  } catch (err) {
+    $("#key-error").textContent = err.message;
+  } finally {
+    btn.disabled = false; btn.textContent = "Save key";
+  }
+}
+
 async function init() {
   cfg = await (await fetch("/api/config")).json();
   fill("#vision_model", cfg.vision_models, cfg.default_vision_model);
@@ -25,7 +55,12 @@ async function init() {
   $("#tier").onchange();
   $("#status-pills").innerHTML =
     `<span class="${cfg.detector_available ? "on" : "off"}">YOLO detector: ${cfg.detector_available ? "trained" : "not trained"}</span>` +
-    `<span class="${cfg.llm_key_set ? "on" : "off"}">LLM key: ${cfg.llm_key_set ? "set" : "missing"}</span>`;
+    `<span id="key-pill" class="key-pill" title="Set or change the OpenRouter API key"></span>`;
+  setKeyPill();
+  $("#key-pill").onclick = () => openKeyModal();
+  $("#key-cancel").onclick = () => ($("#key-modal").hidden = true);
+  $("#key-form").onsubmit = saveKey;
+  if (!cfg.llm_key_set) openKeyModal();
   if (!cfg.detector_available) { $("#use_detector").checked = false; $("#use_detector").disabled = true; }
 
   const samples = await (await fetch("/api/samples")).json();
@@ -82,6 +117,7 @@ function renderPipeline(state = {}) {
 }
 
 async function run() {
+  if (!cfg.llm_key_set) { openKeyModal(); return; }
   const fd = new FormData();
   if (chosen.file) fd.append("file", chosen.file); else fd.append("sample", chosen.sample);
   for (const k of ["vision_model", "tier", "region", "storey_height", "user_area", "scope"]) {

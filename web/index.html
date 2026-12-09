@@ -98,5 +98,19 @@
   </section>
 </main>
 <script src="/static/app.js"></script>
+<div id="key-modal" class="modal" hidden>
+  <form id="key-form" class="modal-box">
+    <h2>Connect an AI model</h2>
+    <p>DiagramDigest uses vision and language models through <b>OpenRouter</b>. Paste your API key to start.
+       It is saved only on this computer, in <code>.env</code> next to the app.</p>
+    <input id="key-input" type="password" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false" required>
+    <p class="muted">No key yet? Create one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.</p>
+    <div id="key-error" class="key-error"></div>
+    <div class="modal-actions">
+      <button type="button" id="key-cancel">Not now</button>
+      <button type="submit" id="key-save">Save key</button>
+    </div>
+  </form>
+</div>
 </body>
 </html>

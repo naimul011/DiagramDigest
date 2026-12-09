@@ -66,3 +66,18 @@ ul { margin: 0; padding-left: 18px; } li { margin: 3px 0; }
 .diff { color: var(--warn); font-weight: 600; }
 .errbox { color: var(--err); background: #ffebe9; border: 1px solid #ffcecb; padding: 10px; border-radius: 8px; margin-top: 10px; }
 @media (max-width: 1200px) { main { grid-template-columns: 1fr; } #pipeline { grid-template-columns: repeat(4, 1fr); } .grid2, .kpis { grid-template-columns: 1fr; } }
+
+/* API key dialog */
+.modal { position: fixed; inset: 0; background: rgba(15, 20, 30, .45); display: grid; place-items: center; z-index: 50; }
+.modal[hidden] { display: none; }
+.modal-box { background: var(--card); border-radius: 12px; padding: 22px 24px; width: min(460px, 92vw); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.modal-box h2 { font-size: 18px; margin-bottom: 8px; }
+.modal-box p { margin: 0 0 12px; }
+.modal-box input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.modal-box input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+.key-error { color: var(--err); font-size: 13px; min-height: 18px; margin-bottom: 6px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.modal-actions button { padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
+.modal-actions button[type=submit] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.modal-actions button:disabled { opacity: .6; cursor: wait; }
+#status-pills .key-pill { cursor: pointer; }

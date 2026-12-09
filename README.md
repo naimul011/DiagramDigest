@@ -6,7 +6,7 @@ Upload an architectural drawing (floor plan or blueprint: PNG, JPG or PDF). A mu
 
 Download `DiagramDigest.exe`. It is under **Actions → Build Windows exe → latest run → Artifacts**, or attached to a Release for `v*` tags. Double-click it:
 
-1. On first launch it asks for your [OpenRouter API key](https://openrouter.ai/keys) and saves it to `.env` next to the exe.
+1. If no key is set, the page opens with a dialog asking for your [OpenRouter API key](https://openrouter.ai/keys). The key is checked with OpenRouter and saved to `.env` next to the exe. To change it later, click the **LLM key** badge.
 2. It starts the server on the first free port from 8000 and opens your browser.
 3. Saved runs go to `runs_app\` next to the exe.
 

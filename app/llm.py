@@ -16,9 +16,14 @@ def client() -> OpenAI:
     global _client
     if _client is None:
         if not config.OPENROUTER_API_KEY:
-            raise RuntimeError("OPENROUTER_API_KEY is not set (put it in .env)")
+            raise RuntimeError("No OpenRouter API key set: click LLM key at the top of the page to add one")
         _client = OpenAI(base_url=config.OPENROUTER_BASE_URL, api_key=config.OPENROUTER_API_KEY)
     return _client
+
+
+def reset_client():
+    global _client
+    _client = None
 
 
 def image_to_data_url(img: Image.Image, max_side: int = 2000) -> str:

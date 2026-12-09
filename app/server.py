@@ -8,9 +8,12 @@ import uuid
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+import urllib.error
+import urllib.request
+from pydantic import BaseModel
 from PIL import Image
 
-from . import config, detector, kb
+from . import config, detector, kb, llm
 from .agents import orchestrator
 
 app = FastAPI(title="DiagramDigest")
@@ -45,6 +48,34 @@ def get_config():
             "text_model": config.TEXT_MODEL, "regions": list(m["regions"]), "tiers": list(m["quality_tiers"]),
             "tier_notes": m["quality_tiers"], "detector_available": detector.available(),
             "llm_key_set": bool(config.OPENROUTER_API_KEY)}
+
+
+class KeyIn(BaseModel):
+    key: str
+
+
+@app.post("/api/key")
+def set_key(body: KeyIn):
+    """Validate an OpenRouter key and save it to .env next to the app (JSON body only, so a
+    cross-site form post cannot replace it)."""
+    key = body.key.strip()
+    if not key or len(key) > 200 or any(c.isspace() for c in key):
+        raise HTTPException(400, "That does not look like an API key.")
+    req = urllib.request.Request(f"{config.OPENROUTER_BASE_URL}/key", headers={"Authorization": f"Bearer {key}"})
+    try:
+        urllib.request.urlopen(req, timeout=15).close()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise HTTPException(400, "OpenRouter rejected this key. Copy it again from openrouter.ai/keys.")
+    except (urllib.error.URLError, OSError):
+        raise HTTPException(502, "Could not reach openrouter.ai to check the key. Check your internet connection.")
+    env = config.HOME / ".env"
+    lines = [l for l in (env.read_text(encoding="utf-8").splitlines() if env.exists() else [])
+             if not l.startswith("OPENROUTER_API_KEY=")]
+    env.write_text("\n".join(lines + [f"OPENROUTER_API_KEY={key}"]) + "\n", encoding="utf-8")
+    config.OPENROUTER_API_KEY = key
+    llm.reset_client()
+    return {"ok": True}
 
 
 @app.get("/api/samples")

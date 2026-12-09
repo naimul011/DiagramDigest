@@ -1,0 +1,17 @@
+# secrets
+.env
+# environments / caches
+.venv/
+__pycache__/
+*.pyc
+# datasets, training runs, app run history, logs
+data/
+runs/
+runs_app/
+server.log
+.server.pid
+# build output
+build/
+dist/
+# base weights (re-downloaded by ultralytics); the trained floorplan_yolo.* are committed
+models/yolo26m.pt

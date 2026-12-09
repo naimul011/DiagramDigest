@@ -1,0 +1,8 @@
+{
+ "01_house_dimensioned.png": {"label": "House + dimensions", "description": "CubiCasa5K test plan: detached house with dimension strings in mm (best case for scale)"},
+ "02_apartment_area_labels.png": {"label": "Flat, area labels", "description": "CubiCasa5K test plan: 3-room apartment, every room labelled in m², total 77.5 m²"},
+ "03_apartment_plain.png": {"label": "Flat, no labels", "description": "CubiCasa5K test plan: apartment without areas or dimensions (scale from door widths)"},
+ "04_apartment_architectural.png": {"label": "Scanned drawing", "description": "CubiCasa5K test plan: scanned architectural drawing, Finnish labels"},
+ "05_apartment_with_stairs.png": {"label": "Flat with stairs", "description": "CubiCasa5K test plan: colour plan with staircase and balcony"},
+ "06_two_storey_house.png": {"label": "2-storey house", "description": "CubiCasa5K test plan: two floors on one sheet, 150/189 m²"}
+}

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DiagramDigest: drawing to cost estimate</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">▦</span> DiagramDigest <small>multi-agent drawing → cost estimator</small></div>
+  <div id="status-pills"></div>
+</header>
+
+<main>
+  <aside id="left">
+    <section class="card">
+      <h2>1. Drawing</h2>
+      <label id="drop" class="drop">
+        <input type="file" id="file" accept=".png,.jpg,.jpeg,.pdf" hidden>
+        <div id="drop-text"><b>Drop a floor plan here</b><br>or click to browse: PNG, JPG or PDF (first page)</div>
+      </label>
+      <h3>…or try a sample</h3>
+      <div id="samples" class="samples"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. Settings</h2>
+      <label>Vision model <select id="vision_model"></select></label>
+      <div class="row">
+        <label>Quality tier <select id="tier"></select></label>
+        <label>Region <select id="region"></select></label>
+      </div>
+      <div class="row">
+        <label>Storey height (m) <input id="storey_height" type="number" step="0.1" value="2.7"></label>
+        <label>Known floor area (m²) <input id="user_area" type="number" step="1" placeholder="optional"></label>
+      </div>
+      <label>Scope <select id="scope"><option>new build</option><option>interior fit-out</option></select></label>
+      <label class="check"><input type="checkbox" id="use_detector" checked> Use the trained YOLO detector</label>
+      <p id="tier-note" class="muted"></p>
+      <button id="run" disabled>Estimate cost</button>
+    </section>
+  </aside>
+
+  <section id="right">
+    <section class="card" id="pipeline-card">
+      <h2>Agent pipeline</h2>
+      <ol id="pipeline"></ol>
+    </section>
+
+    <section id="results" hidden>
+      <div class="kpis">
+        <div class="kpi main"><span>Estimated construction cost</span><b id="k-total"></b><em id="k-range"></em></div>
+        <div class="kpi"><span>Gross floor area</span><b id="k-gfa"></b><em id="k-gfa-src"></em></div>
+        <div class="kpi"><span>Cost per m²</span><b id="k-m2"></b><em id="k-tier"></em></div>
+        <div class="kpi"><span>Confidence</span><b id="k-conf"></b><em id="k-class"></em></div>
+      </div>
+
+      <div class="grid2">
+        <section class="card">
+          <div class="tabs" id="img-tabs"></div>
+          <div class="imgwrap"><img id="view-img" alt="drawing"></div>
+        </section>
+        <section class="card">
+          <h2>Summary</h2>
+          <p id="summary"></p>
+          <h3>Cost by category</h3>
+          <div id="cats"></div>
+          <h3>Material vs labour</h3>
+          <div id="matlab"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Bill of quantities</h2>
+        <div class="tablewrap"><table id="boq"></table></div>
+      </section>
+
+      <div class="grid2">
+        <section class="card">
+          <h2>Components found in the drawing</h2>
+          <div class="tablewrap"><table id="rooms"></table></div>
+          <h3>Counts: vision model vs detector</h3>
+          <div class="tablewrap"><table id="agree"></table></div>
+        </section>
+        <section class="card">
+          <h2>Review and assumptions</h2>
+          <h3>Issues</h3><ul id="issues"></ul>
+          <h3>To tighten the estimate</h3><ul id="recs"></ul>
+          <h3>Scale and takeoff</h3><ul id="scale"></ul>
+          <h3>Quantity agent changes</h3><ul id="recon"></ul>
+          <h3>Material assumptions</h3><ul id="assume"></ul>
+          <p class="muted" id="meta"></p>
+          <a id="dl-json" class="btn-link" download>Download full result (JSON)</a>
+        </section>
+      </div>
+    </section>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

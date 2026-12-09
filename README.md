@@ -1,0 +1,114 @@
+# DiagramDigest
+
+Upload an architectural drawing (floor plan or blueprint: PNG, JPG or PDF). A multi-agent system breaks it into components, does a quantity takeoff, matches each component to materials from a knowledge base, and prices it.
+
+## Windows app (.exe)
+
+Download `DiagramDigest.exe`. It is under **Actions → Build Windows exe → latest run → Artifacts**, or attached to a Release for `v*` tags. Double-click it:
+
+1. On first launch it asks for your [OpenRouter API key](https://openrouter.ai/keys) and saves it to `.env` next to the exe.
+2. It starts the server on the first free port from 8000 and opens your browser.
+3. Saved runs go to `runs_app\` next to the exe.
+
+The exe bundles the web UI, the knowledge base, the sample plans and the trained detector as ONNX. The detector runs on CPU through onnxruntime, so no Python, PyTorch or GPU is needed.
+
+To build it yourself, on Windows (or on Linux, which gives a Linux binary):
+
+```bash
+pip install -r requirements-desktop.txt pyinstaller
+pyinstaller --noconfirm DiagramDigest.spec      # -> dist/DiagramDigest(.exe)
+```
+
+## Run from source
+
+```bash
+python -m venv .venv && .venv/bin/pip install -r requirements.txt   # install a CUDA torch first for GPU
+echo "OPENROUTER_API_KEY=sk-or-..." > .env
+./run.sh            # or: .venv/bin/uvicorn app.server:app --host 127.0.0.1 --port 8000
+# open http://localhost:8000
+```
+
+The OpenRouter key is read from `.env` (`OPENROUTER_API_KEY`). The detector uses `models/floorplan_yolo.pt` on GPU when `ultralytics` is installed, otherwise `models/floorplan_yolo.onnx`. Each result has a permalink (`/#run=<id>`), and its full JSON is saved in `runs_app/<id>/`.
+
+## Agents
+
+```
+             ┌─ Vision agent (VLM via OpenRouter: Claude Sonnet 5.5 by default)
+ drawing ────┤      reads labels, room areas, dimension strings, symbols → structured JSON
+             └─ Detector agent (YOLO26m trained on CubiCasa5K)
+                    boxes for walls, doors, windows, fixtures, rooms → pixel geometry
+                          │
+                 Takeoff (rules)     scale from labelled areas / dimensions / door widths,
+                          │          GFA, wall lengths & areas, finish areas, counts
+                 QS agent (LLM)      cross-checks quantities, bounded overrides with reasons
+                          │
+                 Materials agent     BM25 retrieval over the knowledge base, picks an assembly
+                          │          per BOQ line and writes the material spec
+                 Cost engine         qty × (material + labour) × waste × regional factor,
+                          │          + general conditions, O&P, contingency
+                 Review agent (LLM)  benchmark check ($/m²), confidence, AACE class, range, summary
+```
+
+| File | Role |
+|---|---|
+| `app/agents/vision_agent.py` | VLM breakdown of the drawing |
+| `app/detector.py` | YOLO inference, footprint/perimeter/wall-length geometry, annotation |
+| `app/agents/takeoff.py` | Fusion of VLM and detector, scale estimation, quantity rules |
+| `app/agents/reconcile_agent.py` | LLM quantity-surveyor check |
+| `app/agents/materials_agent.py` | RAG material selection |
+| `app/agents/cost.py` | Deterministic pricing |
+| `app/agents/review_agent.py` | QA and client summary |
+| `app/kb/materials.json` | Unit costs (material/labour × economy/standard/premium), regional factors, markups |
+| `app/kb/knowledge.md` | Plan-reading conventions, dataset taxonomy, takeoff rules, benchmarks |
+
+**Edit `app/kb/materials.json` to use your local prices.** The shipped rates are indicative 2025-26 US averages for early-stage (Class 4/5) estimates.
+
+## Training the detector
+
+```bash
+training/run_all.sh                  # unzip CubiCasa5K → YOLO labels → train → models/floorplan_yolo.pt
+EPOCHS=120 MODEL=yolo26l.pt training/run_all.sh
+ROBOFLOW_API_KEY=... training/run_all.sh   # also merges Roboflow estima-zza1m/architectural-blueprint
+```
+
+* `training/prepare_cubicasa.py` converts the `model.svg` polygons to YOLO boxes. There are 23 classes: wall, door, window, railing, stairs, 9 fixture types and 9 room types.
+* `training/prepare_roboflow.py` downloads the Roboflow blueprint set and maps its class names onto the same 23 classes.
+* Augmentation (flips, scale, brightness/contrast, slight perspective, mosaic) is there because CubiCasa5K-ScanShift shows that detectors trained on clean CAD rasters break on scans. For heavy scan or photo inputs, add blur, noise and JPEG augmentation (for example `pip install albumentations`, which Ultralytics then uses automatically).
+* The app picks up `models/floorplan_yolo.pt` automatically. Without it, the app runs in VLM-only mode.
+
+## Datasets
+
+* **CubiCasa5K** (Zenodo 2613548, CC BY-NC 4.0): used for training. This is the base of CubiCasa5K-ScanShift.
+* **CubiCasa5K-ScanShift, AntPlan, FloorplanQA**: the OpenConstruction catalogue pages give no download links (the files are hosted by the authors). Their findings are in the knowledge base, which is why the system converts the plan to structured JSON before reasoning (FloorplanQA) and trains with scan augmentation (ScanShift). If you get the files, put them in YOLO format and merge them like the Roboflow set.
+* **Roboflow architectural-blueprint**: needs a free Roboflow API key.
+
+The sample plans in `samples/` and the trained detector weights are derived from CubiCasa5K (Kalervo et al., 2019) and inherit its non-commercial CC BY-NC 4.0 licence.
+
+## Accuracy
+
+The output is a schematic-design estimate (AACE Class 4/5), not a tender price. It is most reliable when the drawing has room-area labels or dimension strings, or when you enter the known floor area.
+
+### Measured results (Dec 2026)
+
+**Detector:** YOLO26m fine-tuned on CubiCasa5K (23 classes, 4,200 training images, imgsz 1280). Early stopping ended training at epoch 73; the best checkpoint is from epoch 53. Training took 1.2 h on an RTX PRO 6000.
+On the held-out test split it scores **mAP50 0.784** and **mAP50-95 0.605**.
+
+**Component counts vs ground truth:** 15 test plans, from `training/eval_counts.py`. MAE is the mean absolute error, in items per plan; "exact" is the share of plans counted exactly right.
+
+| | doors | windows | toilets | sinks | rooms |
+|---|---|---|---|---|---|
+| Vision LLM (Claude Sonnet 5.5): MAE / exact | 1.40 / 47% | 3.20 / 33% | 0.47 / 67% | 0.27 / 80% | 1.20 / 20% |
+| YOLO detector: MAE / exact | 0.93 / 60% | 1.60 / 20% | 0.47 / 67% | 0.40 / 60% | 1.33 / 40% |
+
+The detector is better on doors and windows. The VLM reads labels and areas better. That is why takeoff fuses the two sources and the reconciler agent checks them against each other.
+
+**Sample runs:** fused pipeline, standard tier, US-national rates.
+
+| sample | GFA m² | scale method | total | $/m² |
+|---|---|---|---|---|
+| 01 house, dimensioned | 145.6 | dimension string | $274,749 | 1,887 |
+| 02 apartment, area labels | 86.8 | stated area | $145,707 | 1,679 |
+| 03 apartment, plain | 81.7 | door width | $146,999 | 1,799 |
+| 04 apartment, architectural | 99.0 | door width | $154,588 | 1,561 |
+| 05 apartment with stairs | 96.8 | door width | $158,556 | 1,638 |
+| 06 two-storey house | 189.0 | door width | $396,555 | 2,098 |

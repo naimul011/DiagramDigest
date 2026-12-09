@@ -1,0 +1,121 @@
+"""Local web interface: uvicorn app.server:app --port 8000"""
+import io
+import json
+import queue
+import threading
+import uuid
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from PIL import Image
+
+from . import config, detector, kb
+from .agents import orchestrator
+
+app = FastAPI(title="DiagramDigest")
+WEB = config.ROOT / "web"
+Image.MAX_IMAGE_PIXELS = 200_000_000
+
+
+def load_image(data: bytes, filename: str) -> Image.Image:
+    if filename.lower().endswith(".pdf") or data[:4] == b"%PDF":
+        import fitz
+        doc = fitz.open(stream=data, filetype="pdf")
+        pix = doc[0].get_pixmap(dpi=150)
+        return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    img = Image.open(io.BytesIO(data))
+    if img.mode in ("RGBA", "LA", "P"):
+        bg = Image.new("RGB", img.size, "white")
+        img = img.convert("RGBA")
+        bg.paste(img, mask=img.split()[-1])
+        img = bg
+    return img.convert("RGB")
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB / "index.html")
+
+
+@app.get("/api/config")
+def get_config():
+    m = kb.materials()
+    return {"vision_models": config.VISION_MODEL_CHOICES, "default_vision_model": config.VISION_MODEL,
+            "text_model": config.TEXT_MODEL, "regions": list(m["regions"]), "tiers": list(m["quality_tiers"]),
+            "tier_notes": m["quality_tiers"], "detector_available": detector.available(),
+            "llm_key_set": bool(config.OPENROUTER_API_KEY)}
+
+
+@app.get("/api/samples")
+def samples():
+    meta_f = config.SAMPLES_DIR / "samples.json"
+    meta = json.loads(meta_f.read_text(encoding="utf-8")) if meta_f.exists() else {}
+    out = []
+    for p in sorted(config.SAMPLES_DIR.glob("*")):
+        if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".pdf"):
+            out.append({"name": p.name, "url": f"/samples/{p.name}", **meta.get(p.name, {})})
+    return out
+
+
+@app.get("/api/kb")
+def kb_items():
+    return kb.materials()
+
+
+@app.post("/api/analyze")
+async def analyze(file: UploadFile | None = File(None), sample: str = Form(""),
+                  vision_model: str = Form(""), tier: str = Form("standard"), region: str = Form("US-national"),
+                  storey_height: float = Form(2.7), user_area: float | None = Form(None), use_detector: bool = Form(True), scope: str = Form("new build")):
+    if file is not None and file.filename:
+        data, name = await file.read(), file.filename
+    elif sample:
+        p = (config.SAMPLES_DIR / sample).resolve()
+        if p.parent != config.SAMPLES_DIR.resolve() or not p.exists():
+            raise HTTPException(404, "unknown sample")
+        data, name = p.read_bytes(), p.name
+    else:
+        raise HTTPException(400, "upload a file or choose a sample")
+    try:
+        img = load_image(data, name)
+    except Exception as e:
+        raise HTTPException(400, f"could not read image: {e}")
+    if tier not in kb.materials()["quality_tiers"]:
+        raise HTTPException(400, "bad tier")
+    if scope not in ("new build", "interior fit-out"):
+        raise HTTPException(400, "bad scope")
+
+    run_id = uuid.uuid4().hex[:10]
+    run_dir = config.RUNS_DIR / run_id
+    run_dir.mkdir(parents=True)
+    img.save(run_dir / "input.png")
+    q: queue.Queue = queue.Queue()
+
+    def worker():
+        try:
+            res = orchestrator.run(img, q.put, vision_model=vision_model or None, tier=tier, region=region,
+                                   storey_height=storey_height, user_area=user_area or None, use_detector=use_detector, scope=scope)
+            if res["detector"]:
+                detector.annotate(img, res["detector"]["detections"]).save(run_dir / "annotated.png")
+                res["annotated_url"] = f"/runs/{run_id}/annotated.png"
+            res["input_url"] = f"/runs/{run_id}/input.png"
+            res["run_id"], res["source"] = run_id, name
+            (run_dir / "result.json").write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
+            q.put({"agent": "final", "status": "done", "data": res})
+        except Exception as e:
+            q.put({"agent": "final", "status": "error", "message": str(e)})
+        q.put(None)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+    def stream():
+        yield json.dumps({"agent": "start", "status": "done", "data": {"run_id": run_id, "input_url": f"/runs/{run_id}/input.png"}}) + "\n"
+        while (ev := q.get()) is not None:
+            yield json.dumps(ev, default=str) + "\n"
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+app.mount("/samples", StaticFiles(directory=config.SAMPLES_DIR), name="samples")
+app.mount("/runs", StaticFiles(directory=config.RUNS_DIR), name="runs")
+app.mount("/static", StaticFiles(directory=WEB), name="static")

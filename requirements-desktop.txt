@@ -1,0 +1,13 @@
+# Web app + CPU (ONNX) detector — what the packaged executable contains
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+openai>=1.40
+python-dotenv>=1.0
+pillow>=10
+numpy>=1.26
+shapely>=2.0
+rank-bm25>=0.2.2
+json-repair>=0.30
+pymupdf>=1.24
+onnxruntime>=1.18

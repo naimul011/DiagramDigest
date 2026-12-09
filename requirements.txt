@@ -1,0 +1,4 @@
+# Full environment: web app + GPU detector + training (install torch for your CUDA first)
+-r requirements-desktop.txt
+ultralytics>=8.4
+lxml>=6

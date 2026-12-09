@@ -1,0 +1,68 @@
+:root {
+  --bg: #f4f5f7; --card: #fff; --ink: #1d2330; --muted: #6b7280; --line: #e3e6eb;
+  --accent: #1f6feb; --accent-soft: #e8f0fe; --ok: #1a7f37; --warn: #b26b00; --err: #cf222e;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+header { display: flex; align-items: center; justify-content: space-between; padding: 12px 22px; background: #111827; color: #fff; }
+.brand { font-weight: 650; font-size: 18px; }
+.brand small { font-weight: 400; color: #9ca3af; margin-left: 8px; font-size: 13px; }
+.logo { color: #60a5fa; }
+#status-pills span { margin-left: 8px; padding: 3px 10px; border-radius: 99px; font-size: 12px; background: #374151; }
+#status-pills .on { background: #14532d; } #status-pills .off { background: #7c2d12; }
+main { display: grid; grid-template-columns: 360px 1fr; gap: 18px; padding: 18px; align-items: start; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+h2 { font-size: 15px; margin: 0 0 12px; } h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px; }
+label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+select, input[type=number] { width: 100%; margin-top: 4px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; color: var(--ink); background: #fff; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.check { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 13px; }
+button#run { width: 100%; padding: 11px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; }
+button#run:disabled { background: #9db8e8; cursor: default; }
+.drop { display: grid; place-items: center; text-align: center; min-height: 120px; border: 2px dashed #c7ccd4; border-radius: 10px; color: var(--muted); cursor: pointer; padding: 10px; overflow: hidden; }
+.drop.hover, .drop.has { border-color: var(--accent); background: var(--accent-soft); }
+.drop img { max-width: 100%; max-height: 180px; }
+.samples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sample { border: 2px solid var(--line); border-radius: 8px; padding: 3px; cursor: pointer; background: #fff; text-align: center; font-size: 11px; color: var(--muted); }
+.sample img { width: 100%; height: 72px; object-fit: contain; display: block; }
+.sample.sel { border-color: var(--accent); }
+.muted { color: var(--muted); font-size: 12px; }
+#pipeline { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+#pipeline li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; background: #fafbfc; min-height: 74px; }
+#pipeline li b { display: block; font-size: 13px; }
+#pipeline li .st { font-size: 11px; text-transform: uppercase; font-weight: 600; color: var(--muted); }
+#pipeline li.running { border-color: var(--accent); background: var(--accent-soft); }
+#pipeline li.running .st::after { content: " ●"; animation: blink 1s infinite; }
+#pipeline li.done { border-color: #a7d7b5; } #pipeline li.done .st { color: var(--ok); }
+#pipeline li.error .st { color: var(--err); } #pipeline li.skipped { opacity: .6; }
+@keyframes blink { 50% { opacity: .2; } }
+.kpis { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.kpi span { display: block; font-size: 12px; color: var(--muted); }
+.kpi b { display: block; font-size: 24px; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.kpi.main b { font-size: 30px; color: var(--accent); }
+.kpi em { font-style: normal; font-size: 12px; color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.tabs button { border: 1px solid var(--line); background: #fff; padding: 5px 12px; border-radius: 6px; margin-right: 6px; cursor: pointer; font: inherit; font-size: 12px; }
+.tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.imgwrap { margin-top: 10px; max-height: 560px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.imgwrap img { width: 100%; display: block; }
+.bar { display: grid; grid-template-columns: 120px 1fr 90px; gap: 8px; align-items: center; margin: 5px 0; font-size: 12px; }
+.bar .track { background: #eef0f3; border-radius: 4px; height: 14px; overflow: hidden; }
+.bar .fill { background: var(--accent); height: 100%; }
+.bar .v { text-align: right; font-variant-numeric: tabular-nums; }
+.tablewrap { overflow: auto; max-height: 520px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { position: sticky; top: 0; background: #f8f9fb; font-weight: 600; font-size: 11.5px; color: var(--muted); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.sub td { font-weight: 600; background: #f8f9fb; }
+tr.tot td { font-weight: 700; font-size: 14px; border-top: 2px solid var(--ink); }
+.spec { color: var(--muted); font-size: 11.5px; }
+ul { margin: 0; padding-left: 18px; } li { margin: 3px 0; }
+.btn-link { display: inline-block; margin-top: 12px; color: var(--accent); }
+.conf-high { color: var(--ok) !important; } .conf-medium { color: var(--warn) !important; } .conf-low { color: var(--err) !important; }
+.tag { display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: #eef0f3; color: var(--muted); }
+.diff { color: var(--warn); font-weight: 600; }
+.errbox { color: var(--err); background: #ffebe9; border: 1px solid #ffcecb; padding: 10px; border-radius: 8px; margin-top: 10px; }
+@media (max-width: 1200px) { main { grid-template-columns: 1fr; } #pipeline { grid-template-columns: repeat(4, 1fr); } .grid2, .kpis { grid-template-columns: 1fr; } }

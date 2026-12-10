@@ -13,9 +13,10 @@
 </header>
 
 <main>
+  <!-- ───────────── Setup ───────────── -->
   <aside id="left">
     <section class="card">
-      <h2>1. Drawing</h2>
+      <h2><span class="num">1</span> Drawing</h2>
       <label id="drop" class="drop">
         <input type="file" id="file" accept=".png,.jpg,.jpeg,.pdf" hidden>
         <div id="drop-text"><b>Drop a floor plan here</b><br>or click to browse: PNG, JPG or PDF (first page)</div>
@@ -25,7 +26,7 @@
     </section>
 
     <section class="card">
-      <h2>2. Settings</h2>
+      <h2><span class="num">2</span> Settings</h2>
       <label>Vision model <select id="vision_model"></select></label>
       <div class="row">
         <label>Quality tier <select id="tier"></select></label>
@@ -38,66 +39,122 @@
       <label>Scope <select id="scope"><option>new build</option><option>interior fit-out</option></select></label>
       <label class="check"><input type="checkbox" id="use_detector" checked> Use the trained YOLO detector</label>
       <p id="tier-note" class="muted"></p>
-      <button id="run" disabled>Estimate cost</button>
+      <button id="run" class="primary" disabled>Estimate cost</button>
     </section>
   </aside>
 
-  <section id="right">
-    <section class="card" id="pipeline-card">
-      <h2>Agent pipeline</h2>
-      <ol id="pipeline"></ol>
-    </section>
+  <!-- ───────────── Live drawing ───────────── -->
+  <section id="center">
+    <ol id="stepper"></ol>
+    <div id="stage" class="stage empty">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="scan-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3b82f6" stop-opacity="0"/>
+            <stop offset=".85" stop-color="#3b82f6" stop-opacity=".22"/>
+            <stop offset="1" stop-color="#60a5fa" stop-opacity=".9"/>
+          </linearGradient>
+          <pattern id="hatch-tile" width="14" height="14" patternUnits="userSpaceOnUse">
+            <rect width="14" height="14" fill="#22d3ee" fill-opacity=".22"/>
+            <path d="M0 0H14M0 0V14" stroke="#0891b2" stroke-opacity=".45" stroke-width="1.2"/>
+          </pattern>
+          <pattern id="hatch-wood" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="12" height="12" fill="#f59e0b" fill-opacity=".18"/>
+            <path d="M0 0V12" stroke="#b45309" stroke-opacity=".35" stroke-width="2"/>
+          </pattern>
+          <pattern id="hatch-concrete" width="10" height="10" patternUnits="userSpaceOnUse">
+            <rect width="10" height="10" fill="#64748b" fill-opacity=".2"/>
+            <circle cx="3" cy="3" r="1.1" fill="#334155" fill-opacity=".5"/><circle cx="8" cy="7" r=".8" fill="#334155" fill-opacity=".5"/>
+          </pattern>
+          <pattern id="hatch-deck" width="16" height="16" patternUnits="userSpaceOnUse">
+            <rect width="16" height="16" fill="#84cc16" fill-opacity=".2"/>
+            <path d="M0 8H16" stroke="#4d7c0f" stroke-opacity=".45" stroke-width="2"/>
+          </pattern>
+        </defs>
+        <image id="plan" href="" x="0" y="0"/>
+        <g id="g-detrooms" class="layer"></g>
+        <g id="g-finish" class="layer"></g>
+        <g id="g-footprint" class="layer"></g>
+        <g id="g-walls" class="layer"></g>
+        <g id="g-openings" class="layer"></g>
+        <g id="g-fixtures" class="layer"></g>
+        <g id="g-rooms" class="layer"></g>
+        <g id="g-dims" class="layer"></g>
+        <g id="g-fx"></g>
+      </svg>
 
-    <section id="results" hidden>
-      <div class="kpis">
-        <div class="kpi main"><span>Estimated construction cost</span><b id="k-total"></b><em id="k-range"></em></div>
-        <div class="kpi"><span>Gross floor area</span><b id="k-gfa"></b><em id="k-gfa-src"></em></div>
-        <div class="kpi"><span>Cost per m²</span><b id="k-m2"></b><em id="k-tier"></em></div>
-        <div class="kpi"><span>Confidence</span><b id="k-conf"></b><em id="k-class"></em></div>
+      <div id="placeholder">
+        <div class="ph-icon">▦</div>
+        <b>Pick a sample or drop a floor plan</b>
+        <p>Each agent's work is drawn here live as it analyses the plan.<br>
+        Afterwards, hover a cost line to see the parts of the drawing it prices.</p>
       </div>
 
-      <div class="grid2">
-        <section class="card">
-          <div class="tabs" id="img-tabs"></div>
-          <div class="imgwrap"><img id="view-img" alt="drawing"></div>
-        </section>
-        <section class="card">
-          <h2>Summary</h2>
-          <p id="summary"></p>
-          <h3>Cost by category</h3>
-          <div id="cats"></div>
-          <h3>Material vs labour</h3>
-          <div id="matlab"></div>
-        </section>
+      <div class="hud hud-tl" id="caption" hidden>
+        <span class="cap-dot"></span><div><b id="cap-agent"></b><span id="cap-msg"></span></div>
       </div>
+      <div class="hud hud-tr" id="tools" hidden>
+        <button id="z-in" title="Zoom in">+</button><button id="z-out" title="Zoom out">−</button><button id="z-fit" title="Fit to view">⤢</button>
+        <button id="b-layers" title="Show or hide layers">Layers ▾</button>
+        <button id="b-replay" title="Replay the analysis animation" hidden>▶ Replay</button>
+        <div id="layers-menu" hidden></div>
+      </div>
+      <div class="hud hud-bl" id="chips"></div>
+      <div class="hud hud-br" id="legend" hidden></div>
+      <div class="hud hud-r" id="toasts"></div>
+      <div id="tooltip" hidden></div>
+    </div>
+  </section>
 
-      <section class="card">
-        <h2>Bill of quantities</h2>
+  <!-- ───────────── Results ───────────── -->
+  <aside id="right">
+    <div class="kpis" id="kpis">
+      <div class="kpi main"><span>Estimated cost</span><b id="k-total">–</b><em id="k-range"></em></div>
+      <div class="kpi"><span>Floor area</span><b id="k-gfa">–</b><em id="k-gfa-src"></em></div>
+      <div class="kpi"><span>Cost / m²</span><b id="k-m2">–</b><em id="k-tier"></em></div>
+      <div class="kpi"><span>Confidence</span><b id="k-conf">–</b><em id="k-class"></em></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="live" class="on">Activity</button>
+      <button data-tab="overview">Overview</button>
+      <button data-tab="boq">Bill of quantities</button>
+      <button data-tab="rooms">Rooms &amp; counts</button>
+      <button data-tab="review">Review</button>
+    </nav>
+    <div class="panes">
+      <section class="pane on" data-pane="live">
+        <ul id="log"><li class="muted">Agent activity appears here when an analysis runs.</li></ul>
+      </section>
+      <section class="pane" data-pane="overview">
+        <p id="summary" class="summary"></p>
+        <h3>Cost by category <small>hover to see it on the drawing</small></h3>
+        <div id="cats"></div>
+        <h3>Material vs labour</h3>
+        <div id="matlab"></div>
+      </section>
+      <section class="pane" data-pane="boq">
+        <p class="muted hint">Hover a line to highlight what it prices on the drawing; click to pin it.</p>
         <div class="tablewrap"><table id="boq"></table></div>
       </section>
-
-      <div class="grid2">
-        <section class="card">
-          <h2>Components found in the drawing</h2>
-          <div class="tablewrap"><table id="rooms"></table></div>
-          <h3>Counts: vision model vs detector</h3>
-          <div class="tablewrap"><table id="agree"></table></div>
-        </section>
-        <section class="card">
-          <h2>Review and assumptions</h2>
-          <h3>Issues</h3><ul id="issues"></ul>
-          <h3>To tighten the estimate</h3><ul id="recs"></ul>
-          <h3>Scale and takeoff</h3><ul id="scale"></ul>
-          <h3>Quantity agent changes</h3><ul id="recon"></ul>
-          <h3>Material assumptions</h3><ul id="assume"></ul>
-          <p class="muted" id="meta"></p>
-          <a id="dl-json" class="btn-link" download>Download full result (JSON)</a>
-        </section>
-      </div>
-    </section>
-  </section>
+      <section class="pane" data-pane="rooms">
+        <h3>Rooms read from the drawing <small>hover to locate</small></h3>
+        <div class="tablewrap"><table id="rooms"></table></div>
+        <h3>Counts: vision model vs detector</h3>
+        <div class="tablewrap"><table id="agree"></table></div>
+      </section>
+      <section class="pane" data-pane="review">
+        <h3>Issues</h3><ul id="issues"></ul>
+        <h3>To tighten the estimate</h3><ul id="recs"></ul>
+        <h3>Scale and takeoff</h3><ul id="scale"></ul>
+        <h3>Quantity agent changes</h3><ul id="recon"></ul>
+        <h3>Material assumptions</h3><ul id="assume"></ul>
+        <p class="muted" id="meta"></p>
+        <a id="dl-json" class="btn-link" download>Download full result (JSON)</a>
+      </section>
+    </div>
+  </aside>
 </main>
-<script src="/static/app.js"></script>
+
 <div id="key-modal" class="modal" hidden>
   <form id="key-form" class="modal-box">
     <h2>Connect an AI model</h2>
@@ -112,5 +169,6 @@
     </div>
   </form>
 </div>
+<script src="/static/app.js"></script>
 </body>
 </html>

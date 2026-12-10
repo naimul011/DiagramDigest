@@ -30,6 +30,22 @@ echo "OPENROUTER_API_KEY=sk-or-..." > .env
 
 The OpenRouter key is read from `.env` (`OPENROUTER_API_KEY`). The detector uses `models/floorplan_yolo.pt` on GPU when `ultralytics` is installed, otherwise `models/floorplan_yolo.onnx`. Each result has a permalink (`/#run=<id>`), and its full JSON is saved in `runs_app/<id>/`.
 
+## Interface
+
+The drawing sits in the middle of the screen, and each agent's work is animated on it as the analysis runs:
+
+| agent | what you see on the drawing |
+|---|---|
+| Vision agent | a scan sweeps the sheet; room outlines and label tags (name and area) appear; dimension strings it read pop up as notes |
+| Detector | walls, doors, windows, fixtures and stairs appear class by class, with live counters |
+| Takeoff | the building outline is traced; walls turn red (exterior) or blue (interior); overall dimensions in metres, a scale bar and a GFA badge are drawn; scale candidates are listed |
+| QS agent | each correction is shown and the affected elements flash |
+| Materials | rooms are hatched by floor finish (tile, wood, concrete, deck), with a legend of areas |
+| Cost engine | the total counts up while the largest cost categories light up on the plan in turn |
+| Review | confidence, estimate class and range; reviewer notes |
+
+Afterwards, hover a BOQ line, cost category, room or count to highlight the elements it refers to; click to pin it. Hovering an element shows its size in metres. Scroll to zoom, drag to pan, and use **Layers** to toggle overlays. **▶ Replay** re-runs the animation for any saved run, and `/#run=<id>&replay` links straight to a replay.
+
 ## Agents
 
 ```

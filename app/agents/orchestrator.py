@@ -41,7 +41,7 @@ def run(image, emit, vision_model=None, text_model=None, tier="standard", region
             try:
                 det = fd.result()
                 n = len(det["detections"])
-                step("detector", "done", f"{n} elements detected", {k: v for k, v in det.items() if k != "detections"})
+                step("detector", "done", f"{n} elements detected", det)
             except Exception as e:
                 step("detector", "error", f"Detector failed: {e}")
         try:
@@ -82,12 +82,12 @@ def run(image, emit, vision_model=None, text_model=None, tier="standard", region
         for l in lines:
             l["item_id"], l["spec"] = l["candidates"][0], ""
         assumptions = [f"Materials agent failed ({e}); default assemblies used"]
-    step("materials", "done", f"{len(lines)} BOQ lines specified", {"assumptions": assumptions})
+    step("materials", "done", f"{len(lines)} BOQ lines specified", {"assumptions": assumptions, "lines": lines})
 
     # 5. Cost
     step("cost", "running", f"Pricing BOQ ({tier}, {region})")
     cost = cost_mod.price(lines, tier, region)
-    step("cost", "done", f"Total ${cost['total']:,}", {k: v for k, v in cost.items() if k != "boq"})
+    step("cost", "done", f"Total ${cost['total']:,}", cost)
 
     # 6. Review
     step("review", "running", "Chief-estimator agent reviewing the estimate")

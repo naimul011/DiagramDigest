@@ -117,7 +117,8 @@ def detect(img: Image.Image, conf: float = 0.25, imgsz: int = 1280):
 
 def geometry(dets):
     from shapely.geometry import LineString, Polygon
-    walls = [d["box"] for d in dets if d["cls"] == "wall"]
+    wall_dets = [d for d in dets if d["cls"] == "wall"]
+    walls = [d["box"] for d in wall_dets]
     counts = {}
     for d in dets:
         counts[d["cls"]] = counts.get(d["cls"], 0) + 1
@@ -149,13 +150,17 @@ def geometry(dets):
     boundary = unary_union([f.exterior for f in floors])
     # A wall is exterior if its centre line runs along an outline; interior otherwise.
     int_len = ext_len_walls = 0.0
-    for (x0, y0, x1, y1), (bw, bh) in zip(walls, dims):
+    for d, (x0, y0, x1, y1), (bw, bh) in zip(wall_dets, walls, dims):
         cl = LineString([(x0, (y0 + y1) / 2), (x1, (y0 + y1) / 2)]) if bw >= bh else \
             LineString([((x0 + x1) / 2, y0), ((x0 + x1) / 2, y1)])
         near = cl.intersection(boundary.buffer(thickness * 1.5)).length
         ext_len_walls += near
         int_len += max(cl.length - near, 0.0)
-    ext_doors = sum(1 for d in dets if d["cls"] == "door" and sbox(*d["box"]).distance(boundary) < thickness * 1.5)
+        d["ext"] = int(near > 0.5 * cl.length)  # for the UI: exterior vs interior wall
+    for d in dets:
+        if d["cls"] in ("door", "window"):
+            d["ext"] = int(sbox(*d["box"]).distance(boundary) < thickness * 1.5)
+    ext_doors = sum(1 for d in dets if d["cls"] == "door" and d["ext"])
     out.update({
         "wall_thickness_px": round(thickness, 1),
         "wall_total_length_px": round(total_len, 1),

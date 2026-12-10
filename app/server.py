@@ -140,7 +140,7 @@ async def analyze(file: UploadFile | None = File(None), sample: str = Form(""),
     threading.Thread(target=worker, daemon=True).start()
 
     def stream():
-        yield json.dumps({"agent": "start", "status": "done", "data": {"run_id": run_id, "input_url": f"/runs/{run_id}/input.png"}}) + "\n"
+        yield json.dumps({"agent": "start", "status": "done", "data": {"run_id": run_id, "input_url": f"/runs/{run_id}/input.png", "size": list(img.size)}}) + "\n"
         while (ev := q.get()) is not None:
             yield json.dumps(ev, default=str) + "\n"
 

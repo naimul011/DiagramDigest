@@ -104,13 +104,29 @@ function fill(sel, opts, def) {
 function setKeyPill() {
   const p = $("#key-pill");
   p.className = "key-pill " + (cfg.llm_key_set ? "on" : "off");
-  p.textContent = "LLM key: " + (cfg.llm_key_set ? "set" : "missing — click to add");
+  p.textContent = cfg.llm_key_set ? `LLM: ${cfg.provider_name} · ${cfg.default_vision_model.split("/").pop()}` : "LLM key: missing — click to add";
 }
+const PROVIDER_NOTE = { groq: "fast, open-weight models (Qwen vision + GPT-OSS)", openrouter: "Claude, Gemini, GPT and more" };
 function openKeyModal() {
   $("#key-error").textContent = "";
   $("#key-input").value = "";
+  $("#key-provider").innerHTML = Object.entries(cfg.providers).map(([id, p]) =>
+    `<label><input type="radio" name="prov" value="${id}" ${id === cfg.provider ? "checked" : ""}>
+       <span><b>${esc(p.name)}</b>${p.key_set ? ` <span class="muted">· key saved</span>` : ""}<small>${esc(PROVIDER_NOTE[id] || "")}</small></span></label>`).join("");
+  const help = () => {
+    const p = cfg.providers[$("input[name=prov]:checked").value];
+    $("#key-input").placeholder = p.key_prefix + "…";
+    $("#key-help").innerHTML = `No key yet? Create one at <a href="${esc(p.keys_url)}" target="_blank" rel="noopener">${esc(p.keys_url.replace("https://", ""))}</a>.`;
+  };
+  $$("input[name=prov]").forEach((r) => (r.onchange = help));
+  help();
   $("#key-modal").hidden = false;
   $("#key-input").focus();
+}
+async function loadConfig() {
+  cfg = await (await fetch("/api/config")).json();
+  fill("#vision_model", cfg.vision_models, cfg.default_vision_model);
+  setKeyPill();
 }
 async function saveKey(e) {
   e.preventDefault();
@@ -118,9 +134,9 @@ async function saveKey(e) {
   btn.disabled = true; btn.textContent = "Checking…"; $("#key-error").textContent = "";
   try {
     const r = await fetch("/api/key", { method: "POST", headers: { "Content-Type": "application/json" },
-                                         body: JSON.stringify({ key: $("#key-input").value }) });
+                                         body: JSON.stringify({ key: $("#key-input").value, provider: $("input[name=prov]:checked").value }) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Could not save the key.");
-    cfg.llm_key_set = true; setKeyPill();
+    await loadConfig();
     $("#key-input").value = ""; $("#key-modal").hidden = true;
   } catch (err) {
     $("#key-error").textContent = err.message;

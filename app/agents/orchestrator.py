@@ -15,8 +15,9 @@ from . import materials_agent, reconcile_agent, review_agent, takeoff, vision_ag
 
 def run(image, emit, vision_model=None, text_model=None, tier="standard", region="US-national",
         storey_height=2.7, user_area=None, use_detector=True, scope="new build"):
-    vision_model = vision_model or config.VISION_MODEL
-    text_model = text_model or config.TEXT_MODEL
+    prov = config.provider()
+    vision_model = vision_model if vision_model in prov["vision_choices"] else prov["vision"]
+    text_model = text_model or prov["text"]
     t0 = time.time()
     usage = {}
 
@@ -60,7 +61,7 @@ def run(image, emit, vision_model=None, text_model=None, tier="standard", region
     # 3. Reconcile
     step("reconcile", "running", "Quantity-surveyor agent cross-checking quantities")
     try:
-        q, recon, u = reconcile_agent.run(vision, det, q, meta, text_model)
+        q, recon, u = reconcile_agent.run(vision, det, q, meta, text_model, vision_model)
         track("reconcile", u)
         step("reconcile", "done", f"{len(recon['applied'])} overrides applied, {len(recon['rejected'])} rejected", recon)
     except Exception as e:
@@ -103,6 +104,6 @@ def run(image, emit, vision_model=None, text_model=None, tier="standard", region
     return {
         "vision": vision, "detector": det, "quantities": q, "takeoff_meta": meta, "reconcile": recon,
         "assumptions": assumptions, "cost": cost, "review": review,
-        "scope": scope, "models": {"vision": vision_model, "text": text_model, "detector": str(config.DETECTOR_WEIGHTS) if det else None},
+        "scope": scope, "models": {"provider": prov["name"], "vision": vision_model, "text": text_model, "detector": str(config.DETECTOR_WEIGHTS) if det else None},
         "usage": usage, "elapsed_s": round(time.time() - t0, 1),
     }

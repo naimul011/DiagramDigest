@@ -158,10 +158,11 @@
 <div id="key-modal" class="modal" hidden>
   <form id="key-form" class="modal-box">
     <h2>Connect an AI model</h2>
-    <p>DiagramDigest uses vision and language models through <b>OpenRouter</b>. Paste your API key to start.
+    <p>DiagramDigest's vision and language agents run on a hosted model provider. Choose one and paste your API key.
        It is saved only on this computer, in <code>.env</code> next to the app.</p>
-    <input id="key-input" type="password" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false" required>
-    <p class="muted">No key yet? Create one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.</p>
+    <div class="prov" id="key-provider"></div>
+    <input id="key-input" type="password" placeholder="API key" autocomplete="off" spellcheck="false" required>
+    <p class="muted" id="key-help"></p>
     <div id="key-error" class="key-error"></div>
     <div class="modal-actions">
       <button type="button" id="key-cancel">Not now</button>

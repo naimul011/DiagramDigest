@@ -17,6 +17,15 @@ from . import config, detector, kb, llm
 from .agents import orchestrator
 
 app = FastAPI(title="DiagramDigest")
+
+
+@app.middleware("http")
+async def no_stale_ui(request, call_next):
+    """Make browsers revalidate the UI files, so an updated app.js/style.css is picked up at once."""
+    resp = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
 WEB = config.ROOT / "web"
 Image.MAX_IMAGE_PIXELS = 200_000_000
 
@@ -44,36 +53,45 @@ def index():
 @app.get("/api/config")
 def get_config():
     m = kb.materials()
-    return {"vision_models": config.VISION_MODEL_CHOICES, "default_vision_model": config.VISION_MODEL,
-            "text_model": config.TEXT_MODEL, "regions": list(m["regions"]), "tiers": list(m["quality_tiers"]),
+    p = config.provider()
+    return {"vision_models": p["vision_choices"], "default_vision_model": p["vision"], "text_model": p["text"],
+            "provider": p["id"], "provider_name": p["name"],
+            "providers": {pid: {"name": v["name"], "keys_url": v["keys_url"], "key_prefix": v["key_prefix"], "key_set": bool(config.KEYS[pid])}
+                          for pid, v in config.PROVIDERS.items()}, "regions": list(m["regions"]), "tiers": list(m["quality_tiers"]),
             "tier_notes": m["quality_tiers"], "detector_available": detector.available(),
-            "llm_key_set": bool(config.OPENROUTER_API_KEY)}
+            "llm_key_set": bool(p["key"])}
 
 
 class KeyIn(BaseModel):
     key: str
+    provider: str = "groq"
 
 
 @app.post("/api/key")
 def set_key(body: KeyIn):
-    """Validate an OpenRouter key and save it to .env next to the app (JSON body only, so a
-    cross-site form post cannot replace it)."""
-    key = body.key.strip()
-    if not key or len(key) > 200 or any(c.isspace() for c in key):
+    """Validate an API key with its provider, save it to .env next to the app and make that
+    provider active (JSON body only, so a cross-site form post cannot replace it)."""
+    pid, key = body.provider, body.key.strip()
+    if pid not in config.PROVIDERS:
+        raise HTTPException(400, "Unknown provider.")
+    prov = config.PROVIDERS[pid]
+    if not key or len(key) > 300 or any(c.isspace() for c in key):
         raise HTTPException(400, "That does not look like an API key.")
-    req = urllib.request.Request(f"{config.OPENROUTER_BASE_URL}/key", headers={"Authorization": f"Bearer {key}"})
+    req = urllib.request.Request(prov["base_url"] + prov["check_path"],
+                                 headers={"Authorization": f"Bearer {key}", "User-Agent": "DiagramDigest"})
     try:
         urllib.request.urlopen(req, timeout=15).close()
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
-            raise HTTPException(400, "OpenRouter rejected this key. Copy it again from openrouter.ai/keys.")
+            raise HTTPException(400, f"{prov['name']} rejected this key. Copy it again from {prov['keys_url']}.")
     except (urllib.error.URLError, OSError):
-        raise HTTPException(502, "Could not reach openrouter.ai to check the key. Check your internet connection.")
+        raise HTTPException(502, f"Could not reach {prov['name']} to check the key. Check your internet connection.")
     env = config.HOME / ".env"
-    lines = [l for l in (env.read_text(encoding="utf-8").splitlines() if env.exists() else [])
-             if not l.startswith("OPENROUTER_API_KEY=")]
-    env.write_text("\n".join(lines + [f"OPENROUTER_API_KEY={key}"]) + "\n", encoding="utf-8")
-    config.OPENROUTER_API_KEY = key
+    drop = (prov["key_env"] + "=", "DD_PROVIDER=")
+    lines = [l for l in (env.read_text(encoding="utf-8").splitlines() if env.exists() else []) if not l.startswith(drop)]
+    env.write_text("\n".join(lines + [f"{prov['key_env']}={key}", f"DD_PROVIDER={pid}"]) + "\n", encoding="utf-8")
+    config.KEYS[pid] = key
+    config.PROVIDER = pid
     llm.reset_client()
     return {"ok": True}
 

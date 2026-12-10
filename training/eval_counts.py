@@ -1,6 +1,6 @@
 """Compare element counts from the VLM and the trained detector against CubiCasa5K ground truth.
 
-usage: python training/eval_counts.py data/yolo_cubicasa --n 15 [--model anthropic/claude-sonnet-5.5]
+usage: python training/eval_counts.py data/yolo_cubicasa --n 15 [--model M] [--out data/eval_counts.json] [--workers 5]
 Writes data/eval_counts.json. Metric: mean absolute error per element and exact-match rate.
 """
 import argparse
@@ -30,7 +30,9 @@ KEYS = {  # metric -> (gt classes, VLM component key(s) or room count, detector 
 ap = argparse.ArgumentParser()
 ap.add_argument("data")
 ap.add_argument("--n", type=int, default=15)
-ap.add_argument("--model", default=config.VISION_MODEL)
+ap.add_argument("--out", default=str(ROOT / "data" / "eval_counts.json"))
+ap.add_argument("--workers", type=int, default=5)
+ap.add_argument("--model", default=config.provider()["vision"])
 a = ap.parse_args()
 
 imgs = sorted((Path(a.data) / "images" / "test").glob("*.png"))
@@ -60,7 +62,7 @@ def one(img):
     return out
 
 
-with ThreadPoolExecutor(5) as ex:
+with ThreadPoolExecutor(a.workers) as ex:
     rows = list(ex.map(one, imgs))
 
 summary = {}
@@ -74,4 +76,4 @@ for src in ("vlm", "det"):
                     "mean_gt": round(sum(g for g, _ in pairs) / len(pairs), 1)}
     summary[src] = s
 print(json.dumps(summary, indent=1))
-(ROOT / "data" / "eval_counts.json").write_text(json.dumps({"model": a.model, "summary": summary, "rows": rows}, indent=1))
+Path(a.out).write_text(json.dumps({"model": a.model, "summary": summary, "rows": rows}, indent=1))

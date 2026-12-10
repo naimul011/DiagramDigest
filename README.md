@@ -6,7 +6,7 @@ Upload an architectural drawing (floor plan or blueprint: PNG, JPG or PDF). A mu
 
 Download `DiagramDigest.exe`. It is under **Actions → Build Windows exe → latest run → Artifacts**, or attached to a Release for `v*` tags. Double-click it:
 
-1. If no key is set, the page opens with a dialog asking for your [OpenRouter API key](https://openrouter.ai/keys). The key is checked with OpenRouter and saved to `.env` next to the exe. To change it later, click the **LLM key** badge.
+1. If no key is set, the page opens with a dialog: choose **Groq** ([console.groq.com/keys](https://console.groq.com/keys)) or **OpenRouter** ([openrouter.ai/keys](https://openrouter.ai/keys)) and paste the key. It is checked with the provider and saved to `.env` next to the exe. To change it later, click the **LLM** badge.
 2. It starts the server on the first free port from 8000 and opens your browser.
 3. Saved runs go to `runs_app\` next to the exe.
 
@@ -23,12 +23,19 @@ pyinstaller --noconfirm DiagramDigest.spec      # -> dist/DiagramDigest(.exe)
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt   # install a CUDA torch first for GPU
-echo "OPENROUTER_API_KEY=sk-or-..." > .env
+echo "GROQ_API_KEY=gsk_..." > .env          # or OPENROUTER_API_KEY=sk-or-...
 ./run.sh            # or: .venv/bin/uvicorn app.server:app --host 127.0.0.1 --port 8000
 # open http://localhost:8000
 ```
 
-The OpenRouter key is read from `.env` (`OPENROUTER_API_KEY`). The detector uses `models/floorplan_yolo.pt` on GPU when `ultralytics` is installed, otherwise `models/floorplan_yolo.onnx`. Each result has a permalink (`/#run=<id>`), and its full JSON is saved in `runs_app/<id>/`.
+LLM provider:
+
+| provider | key in `.env` | vision model | text agents |
+|---|---|---|---|
+| **Groq** (used when its key is set) | `GROQ_API_KEY` | `qwen/qwen3.8-27b` | `openai/gpt-oss-120b` |
+| OpenRouter | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-5.5` (or Opus, Gemini, GPT, Qwen-Max) | `anthropic/claude-haiku-5.5` |
+
+To force one provider, set `DD_PROVIDER=groq|openrouter`. `DD_VISION_MODEL` and `DD_TEXT_MODEL` override the models. Groq's free tier allows only a few thousand tokens per minute per model, so the client waits out rate limits instead of failing; analyses can then take a minute or two. The detector uses `models/floorplan_yolo.pt` on GPU when `ultralytics` is installed, otherwise `models/floorplan_yolo.onnx`. Each result has a permalink (`/#run=<id>`), and its full JSON is saved in `runs_app/<id>/`.
 
 ## Interface
 
@@ -49,7 +56,7 @@ Afterwards, hover a BOQ line, cost category, room or count to highlight the elem
 ## Agents
 
 ```
-             ┌─ Vision agent (VLM via OpenRouter: Claude Sonnet 5.5 by default)
+             ┌─ Vision agent (VLM via Groq: Qwen 3.8 27B, or OpenRouter: Claude Sonnet 5.5)
  drawing ────┤      reads labels, room areas, dimension strings, symbols → structured JSON
              └─ Detector agent (YOLO26m trained on CubiCasa5K)
                     boxes for walls, doors, windows, fixtures, rooms → pixel geometry
@@ -114,7 +121,10 @@ On the held-out test split it scores **mAP50 0.784** and **mAP50-95 0.605**.
 | | doors | windows | toilets | sinks | rooms |
 |---|---|---|---|---|---|
 | Vision LLM (Claude Sonnet 5.5): MAE / exact | 1.40 / 47% | 3.20 / 33% | 0.47 / 67% | 0.27 / 80% | 1.20 / 20% |
+| Vision LLM (Qwen 3.8 27B on Groq): MAE / exact | 2.80 / 20% | 3.60 / 7% | 0.47 / 60% | 0.80 / 47% | 2.53 / 33% |
 | YOLO detector: MAE / exact | 0.93 / 60% | 1.60 / 20% | 0.47 / 67% | 0.40 / 60% | 1.33 / 40% |
+
+These measurements are in `app/config.py` (`COUNT_MAE`). The QS reconciler may not move a count away from the detector where the detector is the more accurate source. With detector geometry, it may move the floor area by at most 10% (when 2+ scale estimates agree, otherwise 25%) and wall quantities by at most 25%. A user-entered floor area is never changed.
 
 The detector is better on doors and windows. The VLM reads labels and areas better. That is why takeoff fuses the two sources and the reconciler agent checks them against each other.
 

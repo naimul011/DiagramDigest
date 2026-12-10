@@ -42,7 +42,7 @@ def _geom_limit(field, meta, det):
     """How far the LLM may move a measured geometric quantity (None = only the ×3 guard).
     A user-entered floor area is fixed. With detector geometry, the floor area may move 10% when
     2+ independent scale estimates agree (within 10%), 25% otherwise; wall quantities 25%."""
-    if field in AREA_FIELDS and meta.get("gfa_source", "").startswith("user"):
+    if field in ("gfa_m2",) and meta.get("gfa_source", "").startswith(("user", "stated gross")):
         return 0.0
     if not det or field not in AREA_FIELDS | WALL_FIELDS:
         return None
@@ -58,13 +58,13 @@ COUNT_METRIC = {"doors_interior": "doors", "doors_exterior": "doors", "windows":
 
 def _detector_better(metric, vision_model):
     det = config.COUNT_MAE["detector"].get(metric)
-    vlm = config.COUNT_MAE.get(vision_model, {}).get(metric)
+    vlm = (config.COUNT_MAE.get(vision_model) or {}).get(metric)
     return det is not None and (vlm is None or det <= vlm)  # unknown vision model: trust the measured detector
 
 
 def run(vision, det, quantities, meta, model, vision_model=None):
     rules = "\n\n".join(c["text"] for c in kb.search("quantity takeoff rules wall area perimeter scale doors windows", k=3, source="knowledge.md"))
-    slim_vision = {k: vision.get(k) for k in ("rooms", "components", "stated_total_area_m2", "overall_dimensions_m", "storeys_shown", "uncertainties")}
+    slim_vision = {k: vision.get(k) for k in ("rooms", "components", "stated_total_area_m2", "stated_gross_area_m2", "overall_dimensions_m", "storeys_shown", "uncertainties")}
     data, usage = llm.chat_json(SYSTEM, PROMPT.format(
         rules=rules, vision=json.dumps(slim_vision)[:8000],
         det_counts=json.dumps(det["counts"]) if det else "null",
@@ -72,7 +72,7 @@ def run(vision, det, quantities, meta, model, vision_model=None):
         scale=json.dumps({k: meta[k] for k in ("px_per_m", "scale_method", "scale_candidates", "gfa_source", "wall_source")}),
         quantities=json.dumps(quantities),
         accuracy=json.dumps({"detector": config.COUNT_MAE["detector"],
-                             "vision model": config.COUNT_MAE.get(vision_model, "not measured")}) if det else "detector not used"),
+                             "vision model": config.COUNT_MAE.get(vision_model) or "not measured"}) if det else "detector not used"),
         model=model, max_tokens=2500)
     applied, rejected = [], []
     q = dict(quantities)
@@ -90,7 +90,7 @@ def run(vision, det, quantities, meta, model, vision_model=None):
             continue
         metric = COUNT_METRIC.get(field)
         if det and metric and old and _detector_better(metric, vision_model) and abs(new - old) > 0:
-            d, v = config.COUNT_MAE["detector"][metric], config.COUNT_MAE.get(vision_model, {}).get(metric, "?")
+            d, v = config.COUNT_MAE["detector"][metric], (config.COUNT_MAE.get(vision_model) or {}).get(metric, "not measured")
             rejected.append({"field": field, "value": new, "reason": f"detector is the more accurate source for {metric} (error {d} vs {v} per plan)"})
             continue
         lim = _geom_limit(field, meta, det)

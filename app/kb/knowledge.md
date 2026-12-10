@@ -35,6 +35,11 @@ Use these in order of reliability:
 4. Typical totals: apartments 35-120 m², detached houses 90-250 m².
 Always report which method set the scale, because it drives the confidence of the whole estimate.
 
+Nordic sales plans often print two totals as "A/B m²", e.g. "150/189 m²": A is the living area (asuinpinta-ala,
+net) and B the gross floor area (kerrosala, measured to the outside of the walls). Use B directly as GFA. A single
+total is a net living area: GFA ≈ net × 1.12. Unheated spaces (carport "AK", storage "VAR", porch "KUISTI",
+terrace "TERASSI") are usually outside both figures.
+
 ## Quantity takeoff rules
 - **Gross floor area (GFA)**: outside face of exterior walls. If you only know net room areas, GFA ≈ net area × 1.12 to 1.18 (walls and shafts).
 - **Exterior wall area** = exterior perimeter × storey height − window and exterior door openings (deduct about 1.4 m² per window and 2.0 m² per exterior door).

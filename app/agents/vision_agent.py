@@ -22,6 +22,7 @@ Return JSON with exactly this shape (use null where unknown; numbers in metres /
   "storeys_shown": 1,
   "units_in_drawing": "metric | imperial | none",
   "stated_total_area_m2": null,
+  "stated_gross_area_m2": null,
   "overall_dimensions_m": {{"width": null, "depth": null, "source": "dimension string | estimated | null"}},
   "building_bbox_norm": [x0, y0, x1, y1],
   "scale_evidence": ["quote dimension strings / area labels you used"],
@@ -41,6 +42,9 @@ Return JSON with exactly this shape (use null where unknown; numbers in metres /
   "uncertainties": ["what you could not read or had to assume"]
 }}
 bbox_norm values are integers 0-1000 relative to image width/height (x0,y0 = top-left).
+stated_total_area_m2 is a total living/net area printed on the sheet (not a sum you computed). If two totals are printed
+as "A/B m²" (Nordic listings: living area / gross floor area, e.g. "150/189 m²"), put A in stated_total_area_m2 and
+B in stated_gross_area_m2; also use stated_gross_area_m2 for anything labelled gross area, kerrosala or GFA.
 List every room, including balconies (type outdoor). Count every door swing and every window symbol."""
 
 

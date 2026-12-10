@@ -106,7 +106,7 @@ function setKeyPill() {
   p.className = "key-pill " + (cfg.llm_key_set ? "on" : "off");
   p.textContent = cfg.llm_key_set ? `LLM: ${cfg.provider_name} · ${cfg.default_vision_model.split("/").pop()}` : "LLM key: missing — click to add";
 }
-const PROVIDER_NOTE = { groq: "fast, open-weight models (Qwen vision + GPT-OSS)", openrouter: "Claude, Gemini, GPT and more" };
+const PROVIDER_NOTE = { anthropic: "Claude Opus / Sonnet / Haiku 5.5 (recommended)", groq: "fast, open-weight models (Qwen vision + GPT-OSS)", openrouter: "Claude, Gemini, GPT and more" };
 function openKeyModal() {
   $("#key-error").textContent = "";
   $("#key-input").value = "";

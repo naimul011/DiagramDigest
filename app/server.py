@@ -8,8 +8,6 @@ import uuid
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-import urllib.error
-import urllib.request
 from pydantic import BaseModel
 from PIL import Image
 
@@ -77,15 +75,12 @@ def set_key(body: KeyIn):
     prov = config.PROVIDERS[pid]
     if not key or len(key) > 300 or any(c.isspace() for c in key):
         raise HTTPException(400, "That does not look like an API key.")
-    req = urllib.request.Request(prov["base_url"] + prov["check_path"],
-                                 headers={"Authorization": f"Bearer {key}", "User-Agent": "DiagramDigest"})
     try:
-        urllib.request.urlopen(req, timeout=15).close()
-    except urllib.error.HTTPError as e:
-        if e.code in (401, 403):
-            raise HTTPException(400, f"{prov['name']} rejected this key. Copy it again from {prov['keys_url']}.")
-    except (urllib.error.URLError, OSError):
-        raise HTTPException(502, f"Could not reach {prov['name']} to check the key. Check your internet connection.")
+        llm.check_key(pid, key)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except ConnectionError as e:
+        raise HTTPException(502, str(e))
     env = config.HOME / ".env"
     drop = (prov["key_env"] + "=", "DD_PROVIDER=")
     lines = [l for l in (env.read_text(encoding="utf-8").splitlines() if env.exists() else []) if not l.startswith(drop)]

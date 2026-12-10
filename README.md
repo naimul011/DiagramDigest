@@ -6,7 +6,7 @@ Upload an architectural drawing (floor plan or blueprint: PNG, JPG or PDF). A mu
 
 Download `DiagramDigest.exe`. It is under **Actions → Build Windows exe → latest run → Artifacts**, or attached to a Release for `v*` tags. Double-click it:
 
-1. If no key is set, the page opens with a dialog: choose **Groq** ([console.groq.com/keys](https://console.groq.com/keys)) or **OpenRouter** ([openrouter.ai/keys](https://openrouter.ai/keys)) and paste the key. It is checked with the provider and saved to `.env` next to the exe. To change it later, click the **LLM** badge.
+1. If no key is set, the page opens with a dialog: choose **Anthropic** ([platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)), **Groq** or **OpenRouter** and paste the key. It is checked with the provider and saved to `.env` next to the exe. To change it later, click the **LLM** badge.
 2. It starts the server on the first free port from 8000 and opens your browser.
 3. Saved runs go to `runs_app\` next to the exe.
 
@@ -23,19 +23,22 @@ pyinstaller --noconfirm DiagramDigest.spec      # -> dist/DiagramDigest(.exe)
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt   # install a CUDA torch first for GPU
-echo "GROQ_API_KEY=gsk_..." > .env          # or OPENROUTER_API_KEY=sk-or-...
+echo "ANTHROPIC_API_KEY=sk-ant-..." > .env   # or GROQ_API_KEY / OPENROUTER_API_KEY
 ./run.sh            # or: .venv/bin/uvicorn app.server:app --host 127.0.0.1 --port 8000
 # open http://localhost:8000
 ```
 
 LLM provider:
 
+The first provider whose key is set is used, in this order:
+
 | provider | key in `.env` | vision model | text agents |
 |---|---|---|---|
-| **Groq** (used when its key is set) | `GROQ_API_KEY` | `qwen/qwen3.8-27b` | `openai/gpt-oss-120b` |
+| **Anthropic** (official `anthropic` SDK) | `ANTHROPIC_API_KEY` | `claude-opus-5-5` (or Sonnet / Haiku 5.5) | `claude-opus-5-5` |
+| Groq | `GROQ_API_KEY` | `qwen/qwen3.8-27b` | `openai/gpt-oss-120b` |
 | OpenRouter | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-5.5` (or Opus, Gemini, GPT, Qwen-Max) | `anthropic/claude-haiku-5.5` |
 
-To force one provider, set `DD_PROVIDER=groq|openrouter`. `DD_VISION_MODEL` and `DD_TEXT_MODEL` override the models. Groq's free tier allows only a few thousand tokens per minute per model, so the client waits out rate limits instead of failing; analyses can then take a minute or two. The detector uses `models/floorplan_yolo.pt` on GPU when `ultralytics` is installed, otherwise `models/floorplan_yolo.onnx`. Each result has a permalink (`/#run=<id>`), and its full JSON is saved in `runs_app/<id>/`.
+To force one provider, set `DD_PROVIDER=anthropic|groq|openrouter`. `DD_VISION_MODEL` and `DD_TEXT_MODEL` override the models. Groq's free tier allows only a few thousand tokens per minute per model, so the client waits out rate limits instead of failing; analyses can then take a minute or two. The detector uses `models/floorplan_yolo.pt` on GPU when `ultralytics` is installed, otherwise `models/floorplan_yolo.onnx`. Each result has a permalink (`/#run=<id>`), and its full JSON is saved in `runs_app/<id>/`.
 
 ## Interface
 
@@ -56,7 +59,7 @@ Afterwards, hover a BOQ line, cost category, room or count to highlight the elem
 ## Agents
 
 ```
-             ┌─ Vision agent (VLM via Groq: Qwen 3.8 27B, or OpenRouter: Claude Sonnet 5.5)
+             ┌─ Vision agent (VLM: Claude Opus 5.5 via Anthropic, or Groq / OpenRouter)
  drawing ────┤      reads labels, room areas, dimension strings, symbols → structured JSON
              └─ Detector agent (YOLO26m trained on CubiCasa5K)
                     boxes for walls, doors, windows, fixtures, rooms → pixel geometry

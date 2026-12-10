@@ -8,7 +8,7 @@ datas = [
     ("app/kb/knowledge.md", "app/kb"),
     ("models/floorplan_yolo.onnx", "models"),
 ]
-hidden = collect_submodules("uvicorn") + ["app.server", "app.agents", "rank_bm25", "json_repair", "fitz", "pymupdf"]
+hidden = collect_submodules("uvicorn") + ["app.server", "app.agents", "rank_bm25", "json_repair", "fitz", "pymupdf", "anthropic"]
 excludes = ["torch", "torchvision", "ultralytics", "cv2", "matplotlib", "scipy", "pandas", "tensorflow",
             "IPython", "jupyter", "notebook", "polars", "sympy", "triton", "lxml", "tkinter"]
 

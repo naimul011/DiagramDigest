@@ -28,7 +28,10 @@ def _scale_candidates(vision, det, user_area=None):
     net_label = sum(r["area_m2"] for r in rooms if r.get("area_m2") and r.get("type") != "outdoor"
                     and r.get("area_source") in ("label", "dimensions"))
     stated = vision.get("stated_total_area_m2")
+    gross = vision.get("stated_gross_area_m2")
     if det and det.get("footprint_area_px"):
+        if gross:
+            cands.append(("stated gross floor area vs detected footprint", math.sqrt(det["footprint_area_px"] / (gross / n)), 0.95))
         if stated:
             cands.append(("stated total area vs detected footprint", math.sqrt(det["footprint_area_px"] / (stated * 1.12 / n)), 0.9))
         indoor_rooms = [r for r in rooms if r.get("type") != "outdoor"]
@@ -65,11 +68,18 @@ def compute(vision, det, storey_height=2.7, user_area=None):
     cands = _scale_candidates(vision, det, user_area)
     px_per_m, scale_method = None, "none"
     if cands:
-        pool = cands
-        if len(cands) >= 3:  # consensus: drop estimates >25% away from the median
-            med = statistics.median(c[1] for c in cands)
-            pool = [c for c in cands if abs(c[1] / med - 1) <= 0.25] or cands
-            for c in cands:
+        # Strong evidence (user input, stated areas, labelled rooms, dimension strings) is never outvoted
+        # by weak estimates (door widths, VLM boxes): weak ones decide only when nothing strong exists.
+        strong = [c for c in cands if c[2] >= 0.85]
+        pool = strong or cands
+        for c in cands:
+            if c not in pool:
+                notes.append(f"Weak scale estimate not used: {c[0]} ({c[1]:.1f} px/m)")
+        considered = pool
+        if len(considered) >= 3:  # consensus: drop estimates >25% away from the median
+            med = statistics.median(c[1] for c in considered)
+            pool = [c for c in considered if abs(c[1] / med - 1) <= 0.25] or considered
+            for c in considered:
                 if c not in pool:
                     notes.append(f"Scale outlier ignored: {c[0]} ({c[1]:.1f} px/m vs median {med:.1f})")
         best = max(pool, key=lambda c: c[2])
@@ -83,12 +93,15 @@ def compute(vision, det, storey_height=2.7, user_area=None):
     indoor = [r for r in rooms if r.get("type") != "outdoor"]
     net_area = sum(r["area_m2"] for r in indoor)
     stated = vision.get("stated_total_area_m2")
+    gross = vision.get("stated_gross_area_m2")
     storeys = max(1, int(vision.get("storeys_shown") or 1))
     footprint_m2 = None
     if det and det.get("footprint_area_px") and px_per_m:
         footprint_m2 = det["footprint_area_px"] / px_per_m ** 2
     if user_area:
         gfa, gfa_source = float(user_area), "user-entered floor area"
+    elif gross:  # printed gross floor area beats footprint × storeys (upper floors are often smaller)
+        gfa, gfa_source = float(gross), "stated gross floor area on the drawing"
     elif footprint_m2:
         gfa_source = f"detected footprint ({scale_method})" + (f" × {storeys} storeys" if storeys > 1 else "")
         gfa = footprint_m2 * storeys

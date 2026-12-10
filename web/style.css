@@ -265,7 +265,7 @@ ul { padding-left: 18px; margin: 4px 0; } li { margin: 3px 0; }
   .kpis { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }
-.prov { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.prov { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
 .prov label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 11px; border: 2px solid var(--line); border-radius: 9px; color: var(--ink); font-size: 13px; cursor: pointer; }
 .prov label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .prov label small { color: var(--muted); display: block; font-size: 11px; }

@@ -34,7 +34,7 @@ def run(vision, meta, recon, q, cost, model):
                          "before summing, so direct cost and total include it. Total = direct + general conditions + O&P + contingency.")
     data, usage = llm.chat_json(SYSTEM, PROMPT.format(
         bench=bench,
-        vision=json.dumps({k: vision.get(k) for k in ("drawing_type", "building_type", "stated_total_area_m2", "uncertainties", "observations")})[:4000],
+        vision=json.dumps({k: vision.get(k) for k in ("drawing_type", "building_type", "stated_total_area_m2", "stated_gross_area_m2", "uncertainties", "observations")})[:4000],
         meta=json.dumps({k: meta[k] for k in ("scale_method", "scale_candidates", "gfa_source", "wall_source", "notes", "count_agreement")}),
         recon=json.dumps(recon)[:3000], q=json.dumps(q), cost=json.dumps(slim_cost),
         per_m2=f"{per_m2:.0f} USD" if per_m2 else "n/a"), model=model, max_tokens=3500)

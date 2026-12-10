@@ -15,3 +15,4 @@ build/
 dist/
 # base weights (re-downloaded by ultralytics); the trained floorplan_yolo.* are committed
 models/yolo26m.pt
+*.mp4
